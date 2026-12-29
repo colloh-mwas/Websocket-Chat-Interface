@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Live RFC &amp; Incident War Room</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="pulseToastLayer" class="toast-layer" aria-live="polite"></div>
+
+    <div class="app">
+      <!-- ===== LEFT RAIL ===== -->
+      <aside class="rail">
+        <div class="rail-head">
+          <div class="brand">
+            <span class="brand-mark"><i class="bi bi-diagram-3"></i></span>
+            <span class="brand-name">ArchSync</span>
+          </div>
+          <button class="rail-collapse" type="button" aria-label="Collapse sidebar">
+            <i class="bi bi-layout-sidebar-inset"></i>
+          </button>
+        </div>
+
+        <div class="rail-room">
+          <button id="copyRoomBtn" class="room-card" type="button" title="Copy room invite URL">
+            <span class="room-hash"><i class="bi bi-hash"></i></span>
+            <span class="room-body">
+              <span class="room-label">Room</span>
+              <span id="roomLabel" class="room-name mono">arch-demo-1</span>
+            </span>
+            <i class="bi bi-link-45deg room-link"></i>
+          </button>
+        </div>
+
+        <div class="rail-scroll">
+          <div class="rail-group">
+            <div class="rail-group-label">Channels</div>
+            <button id="tabDecisions" class="channel active" type="button" role="tab" aria-selected="true" aria-controls="panelDecisions">
+              <span class="channel-hash">#</span>
+              <span class="channel-name">decisions</span>
+              <span id="countDecisions" class="channel-count mono">0</span>
+            </button>
+            <button id="tabTasks" class="channel" type="button" role="tab" aria-selected="false" aria-controls="panelTasks">
+              <span class="channel-hash">#</span>
+              <span class="channel-name">tasks</span>
+              <span id="countTasks" class="channel-count mono">0</span>
+            </button>
+            <button id="tabSpec" class="channel" type="button" role="tab" aria-selected="false" aria-controls="panelSpec">
+              <span class="channel-hash">#</span>
+              <span class="channel-name">spec-notes</span>
+              <span class="channel-count mono">CRDT</span>
+            </button>
+            <button id="tabWire" class="channel" type="button" role="tab" aria-selected="false" aria-controls="panelWire">
+              <span class="channel-hash">#</span>
+              <span class="channel-name">wire-log</span>
+              <span id="countWire" class="channel-count mono">0</span>
+            </button>
+          </div>
+
+          <div class="rail-group">
+            <div class="rail-group-label">Connected</div>
+            <div id="deviceList" class="rail-devices"></div>
+          </div>
+        </div>
+
+        <div class="rail-user">
+          <div class="rail-user-avatar" id="localAvatar">A</div>
+          <div class="rail-user-info">
+            <div class="rail-user-name" id="localName">You</div>
+            <div class="rail-user-status">
+              <span class="user-dot" id="userStatusDot"></span>
+              <span id="userStatusText">Connecting…</span>
+            </div>
+          </div>
+          <button class="rail-user-btn" id="peersBtn" type="button" title="Connected devices" aria-expanded="false" aria-controls="devicesPanel">
+            <i class="bi bi-people"></i>
+            <span id="peerCount" class="mono">1</span>
+          </button>
+        </div>
+
+        <section id="devicesPanel" class="devices-panel" hidden>
+          <div class="devices-head">
+            <span class="devices-title">Connected devices</span>
+            <button class="devices-close" type="button" aria-label="Close">
+              <i class="bi bi-x-lg"></i>
+            </button>
+          </div>
+          <div id="devicesSummary" class="devices-sub">1 local</div>
+          <div id="devicesOfflineNote" class="offline-note" hidden>
+            <i class="bi bi-cloud-slash"></i>
+            <span id="devicesOfflineText">Offline — edits queue locally.</span>
+          </div>
+          <form id="deviceNameForm" class="name-form">
+            <input id="deviceNameInput" class="input input-sm" type="text" maxlength="28" placeholder="Your display name" aria-label="Your display name" />
+            <button id="saveDeviceNameBtn" class="btn btn-sm" type="submit">Save</button>
+          </form>
+          <ul id="deviceListPanel" class="device-list"></ul>
+        </section>
+      </aside>
+
+      <!-- ===== MAIN ===== -->
+      <div class="main">
+        <!-- TOPBAR -->
+        <header class="topbar">
+          <div class="topbar-left">
+            <button id="railToggleBtn" class="rail-toggle-btn" type="button" aria-label="Toggle sidebar">
+  <i class="bi bi-list"></i>
+</button>
+            <span class="topbar-channel">
+              <span class="topbar-hash">#</span>
+              <span id="topbarChannelName">decisions</span>
+            </span>
+            <span class="topbar-divider"></span>
+            <span class="topbar-topic">
+              <i class="bi bi-info-circle"></i>
+              <span id="topbarTopicText">Post architecture proposals and vote with your team</span>
+            </span>
+          </div>
+          <div class="topbar-right">
+            <div id="stateDigestPill" class="top-pill mono" title="State vector convergence hash">
+              <span class="top-pill-lbl">SV</span>
+              <span id="stateDigestVal" class="top-pill-val">00000000</span>
+            </div>
+
+            <span id="syncBadge" class="top-status status-pill connecting">
+              <span id="syncDot" class="status-dot"></span>
+              <span id="syncText">Connecting</span>
+            </span>
+
+            <button id="toggleOfflineBtn" class="top-btn" type="button" title="Toggle offline mode">
+              <i class="bi bi-cloud-slash" id="offlineIcon"></i>
+              <span id="offlineBtnText" class="top-btn-label">Offline</span>
+            </button>
+
+            <div class="btn-group" role="group" aria-label="Undo and redo">
+              <button id="undoBtn" class="top-btn top-btn-icon" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>
+                <i class="bi bi-arrow-counterclockwise"></i>
+              </button>
+              <button id="redoBtn" class="top-btn top-btn-icon" type="button" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>
+                <i class="bi bi-arrow-clockwise"></i>
+              </button>
+            </div>
+
+            <div class="popover-anchor">
+              <button id="exportBtn" class="top-btn top-btn-primary" type="button" aria-expanded="false" aria-controls="exportMenu">
+                <i class="bi bi-box-arrow-up"></i>
+                <span class="top-btn-label">Export</span>
+              </button>
+              <div id="exportMenu" class="popover popover-menu" hidden>
+                <button id="exportMdBtn" class="menu-item" type="button">
+                  <i class="bi bi-file-earmark-text"></i>
+                  <span>RFC Report (.md)</span>
+                </button>
+                <button id="exportJsonBtn" class="menu-item" type="button">
+                  <i class="bi bi-file-earmark-code"></i>
+                  <span>Full Snapshot (.json)</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <!-- WORKSPACE (single full-width pane now) -->
+        <main class="workspace">
+          <!-- DECISIONS -->
+          <section id="panelDecisions" class="chat-panel" role="tabpanel" aria-labelledby="tabDecisions">
+            <div class="chat-scroll" id="chatScrollDecisions">
+              <div class="chat-date-divider"><span>Today</span></div>
+
+              <div class="chat-intro">
+                <div class="chat-intro-ico"><i class="bi bi-chat-square-quote"></i></div>
+                <div class="chat-intro-title">Welcome to #decisions</div>
+                <div class="chat-intro-sub">Post architecture proposals, vote with your team, and watch real-time CRDT updates flow across every connected device.</div>
+              </div>
+
+              <div id="proposalEmpty" class="chat-empty">
+                <div class="chat-empty-title">No decisions yet</div>
+                <p class="chat-empty-copy">Post a proposal below, or load a sample war room to see concurrent voting, offline queueing, and live wire packets in action.</p>
+                <button class="btn btn-primary" type="button" data-seed>
+                  <i class="bi bi-stars"></i>
+                  <span>Load sample war room</span>
+                </button>
+              </div>
+
+              <ul id="proposalList" class="chat-messages"></ul>
+            </div>
+
+            <form id="proposalForm" class="composer">
+              <div class="composer-avatar" id="composerAvatarDecisions">A</div>
+              <div class="composer-body">
+                <div class="composer-inputs">
+                  <input id="proposalTitleInput" class="composer-input" type="text" maxlength="120" placeholder="Propose an architecture decision…" required />
+                  <input id="proposalSummaryInput" class="composer-input composer-input-sm" type="text" maxlength="220" placeholder="Add rationale, trade-off, or link (optional)…" />
+                </div>
+<div class="composer-actions">
+  <div id="pulseBtnGroup" class="pulse-bar" aria-label="Send live reaction">
+    <button class="pulse-btn" type="button" data-pulse="👍" data-label="Agreed" title="Agreed">
+      <i class="bi bi-hand-thumbs-up"></i>
+    </button>
+    <button class="pulse-btn" type="button" data-pulse="🚀" data-label="Ship it" title="Ship it">
+      <i class="bi bi-rocket-takeoff"></i>
+    </button>
+    <button class="pulse-btn" type="button" data-pulse="⚠️" data-label="Blocker" title="Blocker">
+      <i class="bi bi-exclamation-triangle"></i>
+    </button>
+    <button class="pulse-btn" type="button" data-pulse="✅" data-label="Resolved" title="Resolved">
+      <i class="bi bi-check-circle"></i>
+    </button>
+    <button class="pulse-btn pulse-ping" type="button" data-pulse="PING" data-label="Ping" title="Ping all devices">
+      <i class="bi bi-broadcast"></i>
+    </button>
+  </div>
+  <div class="composer-send-group">
+    <span id="typingIndicatorDecisions" class="typing-indicator composer-typing" aria-live="polite"></span>
+    <button class="btn btn-primary composer-send" type="submit">
+      <i class="bi bi-send"></i>
+      <span>Post</span>
+    </button>
+  </div>
+</div>
+              </div>
+            </form>
+          </section>
+
+          <!-- TASKS -->
+          <section id="panelTasks" class="chat-panel" role="tabpanel" aria-labelledby="tabTasks" hidden>
+            <div class="chat-scroll" id="chatScrollTasks">
+              <div class="chat-date-divider"><span>Today</span></div>
+
+              <div class="chat-intro">
+                <div class="chat-intro-ico"><i class="bi bi-check2-square"></i></div>
+                <div class="chat-intro-title">Welcome to #tasks</div>
+                <div class="chat-intro-sub">A shared action checklist. Toggle completion, cycle priorities, and track progress across your team in real time.</div>
+              </div>
+
+              <div class="progress-wrap">
+                <div class="progress-head">
+                  <span class="progress-label"><i class="bi bi-list-check"></i> Checklist progress</span>
+                  <span id="taskProgressText" class="mono progress-text">0 / 0 done</span>
+                </div>
+                <div class="progress-track"><div id="taskProgressFill" class="progress-fill"></div></div>
+              </div>
+
+              <div id="taskEmpty" class="chat-empty">
+                <div class="chat-empty-title">No action items yet</div>
+                <p class="chat-empty-copy">Add checklist items below or load the sample room.</p>
+                <button class="btn btn-primary" type="button" data-seed>
+                  <i class="bi bi-stars"></i>
+                  <span>Load sample war room</span>
+                </button>
+              </div>
+
+              <ul id="taskList" class="chat-messages"></ul>
+            </div>
+
+            <form id="taskForm" class="composer">
+              <div class="composer-avatar" id="composerAvatarTasks">A</div>
+              <div class="composer-body">
+                <div class="composer-inputs composer-inputs-row">
+                  <select id="taskPrioritySelect" class="select composer-select" aria-label="Task priority">
+                    <option value="P0">P0</option>
+                    <option value="P1" selected>P1</option>
+                    <option value="P2">P2</option>
+                  </select>
+                  <input id="taskInput" class="composer-input" type="text" maxlength="160" placeholder="Add a shared action item…" required />
+                </div>
+<div class="composer-actions">
+  <span></span>
+  <div class="composer-send-group">
+    <span id="typingIndicatorTasks" class="typing-indicator composer-typing" aria-live="polite"></span>
+    <button class="btn btn-primary composer-send" type="submit">
+      <i class="bi bi-plus-lg"></i>
+      <span>Add</span>
+    </button>
+  </div>
+</div>
+              </div>
+            </form>
+          </section>
+
+          <!-- SPEC NOTES (integrated as a channel) -->
+          <section id="panelSpec" class="chat-panel" role="tabpanel" aria-labelledby="tabSpec" hidden>
+            <div class="chat-scroll" id="chatScrollSpec">
+              <div class="chat-date-divider"><span>Today</span></div>
+
+              <div class="chat-intro">
+                <div class="chat-intro-ico"><i class="bi bi-journal-text"></i></div>
+                <div class="chat-intro-title">Welcome to #spec-notes</div>
+                <div class="chat-intro-sub">A collaborative <span class="mono" style="color: var(--accent); font-weight:600;">Y.Text</span> document. Open this room in another tab and type simultaneously — edits merge character-by-character while preserving your cursor.</div>
+              </div>
+
+              <div class="spec-card">
+                <div class="spec-card-head">
+                  <div class="spec-card-head-left">
+                    <span class="spec-card-ico"><i class="bi bi-journal-text"></i></span>
+                    <div>
+                      <div class="spec-card-title">Shared Spec Notes</div>
+                      <div class="spec-card-sub">Collaborative <span class="mono">Y.Text</span> document</div>
+                    </div>
+                  </div>
+                  <div class="segmented" role="tablist" aria-label="Editor mode">
+                    <button id="specWriteBtn" class="seg-btn active" type="button" role="tab" aria-selected="true">
+                      <i class="bi bi-pencil"></i>
+                      <span>Write</span>
+                    </button>
+                    <button id="specPreviewBtn" class="seg-btn" type="button" role="tab" aria-selected="false">
+                      <i class="bi bi-eye"></i>
+                      <span>Preview</span>
+                    </button>
+                  </div>
+                </div>
+
+                <textarea
+                  id="specEditor"
+                  class="spec-editor mono"
+                  spellcheck="false"
+                  placeholder="# RFC / Incident Notes&#10;&#10;Type here from two windows simultaneously — edits merge character-by-character over WebSocket while preserving your cursor."
+                ></textarea>
+                <div id="specPreview" class="spec-preview" hidden></div>
+
+                <footer class="spec-card-foot">
+                  <span id="typingIndicator" class="typing-indicator"></span>
+                  <span id="specStats" class="mono">0 chars</span>
+                </footer>
+              </div>
+            </div>
+          </section>
+
+          <!-- WIRE LOG -->
+          <section id="panelWire" class="chat-panel" role="tabpanel" aria-labelledby="tabWire" hidden>
+            <div class="chat-scroll" id="chatScrollWire">
+              <div class="chat-date-divider"><span>Today</span></div>
+
+              <div class="chat-intro">
+                <div class="chat-intro-ico"><i class="bi bi-activity"></i></div>
+                <div class="chat-intro-title">Welcome to #wire-log</div>
+                <div class="chat-intro-sub">A live inspector of every Yjs binary delta streaming between peers. Type in the spec, vote, or add a task and watch the packets fly.</div>
+              </div>
+
+              <div class="stats-grid">
+                <div class="stat-box">
+                  <span class="stat-label">Packets</span>
+                  <span id="wireStatPackets" class="stat-value mono">0</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Traffic</span>
+                  <span id="wireStatBytes" class="stat-value mono">0 B</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Offline queue</span>
+                  <span id="wireStatQueued" class="stat-value mono">0</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">State hash</span>
+                  <span id="wireStatHash" class="stat-value mono">00000000</span>
+                </div>
+              </div>
+
+              <div class="wire-section">
+                <div class="wire-section-head">
+                  <span><i class="bi bi-diagram-2"></i> State vector clocks</span>
+                  <span class="wire-section-sub mono">clientID → clock</span>
+                </div>
+                <div id="svClockList" class="sv-list mono"></div>
+              </div>
+
+              <div class="wire-section wire-log-wrap">
+                <div class="wire-section-head">
+                  <span><i class="bi bi-broadcast-pin"></i> Live Yjs binary updates</span>
+                  <button id="clearWireBtn" class="btn btn-sm btn-ghost" type="button">
+                    <i class="bi bi-trash3"></i>
+                    <span>Clear</span>
+                  </button>
+                </div>
+                <div id="wireEmpty" class="wire-empty">
+                  <i class="bi bi-activity"></i>
+                  <span>Type in the spec, vote, or add a task to watch real binary delta packets stream here.</span>
+                </div>
+                <ul id="wireLogList" class="wire-log mono"></ul>
+              </div>
+            </div>
+          </section>
+        </main>
+
+        <footer class="statusbar mono">
+          <span id="localIdentity">Connecting…</span>
+          <span class="statusbar-spacer"></span>
+          <span id="idbStatus">IndexedDB loading…</span>
+        </footer>
+      </div>
+    </div>
+
+    <div id="joinModal" class="join-backdrop" hidden>
+  <form id="joinForm" class="join-modal" role="dialog" aria-modal="true" aria-labelledby="joinModalTitle">
+    <div class="join-modal-title" id="joinModalTitle">Join this war room</div>
+    <p class="join-modal-sub">
+      Enter your display name so teammates see who posted, voted, or is typing in
+      <span id="joinRoomLabel" class="mono"></span>.
+    </p>
+    <input id="joinNameInput" class="input" type="text" maxlength="28" placeholder="Your real name or handle" autocomplete="name" required />
+    <div class="join-modal-actions">
+      <button id="joinSkipBtn" class="btn btn-ghost" type="button">Use device label</button>
+      <button class="btn btn-primary" type="submit">Join room</button>
+    </div>
+  </form>
+</div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
